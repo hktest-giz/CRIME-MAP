@@ -4,13 +4,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>남성 가해 범죄 지도</title>
+
+<title>CRIME MAP</title>
 
 <link rel="stylesheet"
- href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -25,7 +28,15 @@ header {
   color: white;
 }
 
-header h1 { margin: 0 0 8px; }
+header h1 {
+  margin: 0 0 8px;
+  letter-spacing: 2px;
+}
+
+header p {
+  margin: 0;
+  color: #d5cede;
+}
 
 main {
   display: grid;
@@ -40,6 +51,7 @@ main {
   border-radius: 12px;
   border: 1px solid #ddd;
   background: #e9edf2;
+  z-index: 1;
 }
 
 .panel {
@@ -58,7 +70,9 @@ input, textarea, button {
   font-size: 14px;
 }
 
-textarea { resize: vertical; }
+textarea {
+  resize: vertical;
+}
 
 button {
   background: #51416d;
@@ -68,11 +82,14 @@ button {
   font-weight: bold;
 }
 
-button:hover { background: #382b50; }
+button:hover {
+  background: #382b50;
+}
 
 #selectedRegion {
   font-weight: bold;
   color: #65518b;
+  margin-bottom: 12px;
 }
 
 .event {
@@ -81,7 +98,10 @@ button:hover { background: #382b50; }
   font-size: 13px;
 }
 
-.event strong { display: block; margin-bottom: 5px; }
+.event strong {
+  display: block;
+  margin-bottom: 5px;
+}
 
 .delete {
   background: #eee;
@@ -95,9 +115,27 @@ button:hover { background: #382b50; }
   line-height: 1.6;
 }
 
+#coordinateInfo {
+  font-size: 12px;
+  color: #777;
+  line-height: 1.5;
+}
+
+.status {
+  font-size: 12px;
+  color: #777;
+  margin-top: 10px;
+}
+
 @media(max-width: 800px) {
-  main { grid-template-columns: 1fr; padding: 10px; }
-  #map { height: 500px; }
+  main {
+    grid-template-columns: 1fr;
+    padding: 10px;
+  }
+
+  #map {
+    height: 500px;
+  }
 }
 </style>
 </head>
@@ -105,77 +143,119 @@ button:hover { background: #382b50; }
 <body>
 
 <header>
-  <h1>남성 가해 범죄 지도</h1>
-  <p>대한민국 지역별 사건 기록 및 위치 시각화</p>
+  <h1>CRIME MAP</h1>
+  <p>남성 가해 범죄 지도</p>
 </header>
 
 <main>
-  <section>
-    <div id="map"></div>
-    <p id="locationInfo">
-      지도에서 지역을 선택하고, 사건이 발생한 위치를 클릭하세요.
-    </p>
-  </section>
 
-  <aside class="panel">
-    <h3>사건 등록</h3>
+<section>
+  <div id="map"></div>
 
-    <p>선택 지역</p>
-    <div id="selectedRegion">선택되지 않음</div>
+  <p id="locationInfo">
+    지도에서 지역을 선택하고 사건 위치를 클릭하세요.
+  </p>
 
-    <input id="regionInput" type="hidden">
+  <p class="status" id="mapStatus">
+    지도 데이터를 불러오는 중입니다.
+  </p>
+</section>
 
-    <input id="eventName" placeholder="사건명">
+<aside class="panel">
 
-    <textarea id="eventDescription"
-      rows="4" placeholder="사건 내용 및 설명"></textarea>
+  <h3>사건 등록</h3>
 
-    <input id="eventDate" type="date">
+  <p>선택 지역</p>
 
-    <p id="coordinateInfo">사건 위치: 아직 지정되지 않음</p>
+  <div id="selectedRegion">
+    선택되지 않음
+  </div>
 
-    <button onclick="addEvent()">사건 등록하기</button>
+  <input id="regionInput" type="hidden">
 
-    <hr>
+  <input
+    id="eventName"
+    placeholder="사건명"
+  >
 
-    <h3>등록된 사건</h3>
-    <div id="eventList"></div>
-  </aside>
+  <textarea
+    id="eventDescription"
+    rows="4"
+    placeholder="사건 내용 및 설명"
+  ></textarea>
+
+  <input
+    id="eventDate"
+    type="date"
+  >
+
+  <p id="coordinateInfo">
+    사건 위치: 아직 지정되지 않음
+  </p>
+
+  <button onclick="addEvent()">
+    사건 등록하기
+  </button>
+
+  <hr>
+
+  <h3>등록된 사건</h3>
+
+  <div id="eventList"></div>
+
+</aside>
+
 </main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
-const map = L.map('map').fitBounds([
-  [33.0, 124.5],
-  [39.0, 132.2]
-]);
 
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '&copy; OpenStreetMap contributors'
-}).addTo(map);
+// ==================================
+// 1. 지도 초기화
+// ==================================
 
-let selectedRegion = "";
+const map = L.map('map', {
+  zoomControl: true
+}).setView([36.3, 127.8], 7);
+
+L.tileLayer(
+  'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19
+  }
+).addTo(map);
+
+
+// ==================================
+// 2. 변수 설정
+// ==================================
+
+let selectedRegion = '';
 let selectedPoint = null;
 let selectedLayer = null;
 let geoLayer = null;
 
-let events = JSON.parse(
-  localStorage.getItem('crimeEvents') || '[]'
-);
+let events = [];
+
+try {
+  events = JSON.parse(
+    localStorage.getItem('crimeEvents') || '[]'
+  );
+
+  if (!Array.isArray(events)) events = [];
+
+} catch (error) {
+  events = [];
+}
 
 const markers = L.layerGroup().addTo(map);
 
-// 대한민국 시·도 GeoJSON
-const geoJsonURL =
-'https://raw.githubusercontent.com/KnellBalm/kr-admin-geojson/main/ctprvn.geojson';
 
-function getRegion(feature) {
-  return feature.properties.CTP_KOR_NM ||
-         feature.properties.SIG_KOR_NM ||
-         feature.properties.name ||
-         '지역';
-}
+// ==================================
+// 3. 지도 스타일
+// ==================================
 
 function normalStyle() {
   return {
@@ -189,203 +269,439 @@ function normalStyle() {
 function selectStyle() {
   return {
     color: '#ffffff',
-    weight: 2,
+    weight: 2.5,
     fillColor: '#725b99',
-    fillOpacity: 0.9
+    fillOpacity: 1
   };
 }
 
-// 지역 경계 불러오기
-fetch(geoJsonURL)
-.then(response => {
-  if (!response.ok) throw new Error('지도 데이터 오류');
-  return response.json();
-})
-.then(data => {
-  geoLayer = L.geoJSON(data, {
-    style: normalStyle,
 
-    onEachFeature: function(feature, layer) {
-      const name = getRegion(feature);
+// ==================================
+// 4. 지역 이름 가져오기
+// ==================================
 
-      layer.bindTooltip(name);
+function getRegion(feature) {
 
-      layer.on('click', function() {
-        if (selectedLayer) {
-          selectedLayer.setStyle(normalStyle());
-        }
+  const properties = feature.properties || {};
 
-        selectedLayer = layer;
-        layer.setStyle(selectStyle());
+  return properties.CTP_KOR_NM ||
+         properties.SIG_KOR_NM ||
+         properties.name ||
+         '지역';
 
-        selectedRegion = name;
+}
 
-        document.getElementById('selectedRegion')
-          .textContent = name;
 
-        document.getElementById('regionInput')
-          .value = name;
+// ==================================
+// 5. 대한민국 지도 불러오기
+// ==================================
 
-        selectedPoint = null;
+const geoJsonURL =
+'https://cdn.jsdelivr.net/gh/KnellBalm/kr-admin-geojson@main/ctprvn.geojson';
 
-        document.getElementById('coordinateInfo')
-          .textContent = '지도에서 사건 위치를 클릭하세요.';
-      });
+async function loadMap() {
+
+  const status = document.getElementById('mapStatus');
+
+  try {
+
+    const response = await fetch(geoJsonURL);
+
+    if (!response.ok) {
+      throw new Error(
+        '지도 데이터 오류: ' + response.status
+      );
     }
-  }).addTo(map);
-})
-.catch(error => {
-  console.error(error);
-  alert('지도 경계 데이터를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
-});
 
-// 지도에서 사건 위치 선택
-map.on('click', function(e) {
-  selectedPoint = {
-    lat: e.latlng.lat,
-    lng: e.latlng.lng
-  };
+    const data = await response.json();
 
-  document.getElementById('coordinateInfo').textContent =
-    '위도: ' + selectedPoint.lat.toFixed(5) +
-    ' / 경도: ' + selectedPoint.lng.toFixed(5);
-});
+    if (!data.features || data.features.length === 0) {
+      throw new Error('지도 경계 데이터가 비어 있습니다.');
+    }
 
-// 울릉도와 독도 별도 표시
+    geoLayer = L.geoJSON(data, {
+
+      style: normalStyle,
+
+      onEachFeature: function(feature, layer) {
+
+        const name = getRegion(feature);
+
+        layer.bindTooltip(name);
+
+        layer.on('click', function() {
+
+          if (selectedLayer) {
+            selectedLayer.setStyle(normalStyle());
+          }
+
+          selectedLayer = layer;
+
+          layer.setStyle(selectStyle());
+
+          selectedRegion = name;
+
+          selectedPoint = null;
+
+          document.getElementById('selectedRegion')
+            .textContent = name;
+
+          document.getElementById('regionInput')
+            .value = name;
+
+          document.getElementById('coordinateInfo')
+            .textContent =
+            '지도에서 사건 위치를 클릭하세요.';
+
+        });
+
+      }
+
+    }).addTo(map);
+
+    map.fitBounds(
+      geoLayer.getBounds(),
+      { padding: [20, 20] }
+    );
+
+    setTimeout(() => {
+      map.invalidateSize();
+    }, 300);
+
+    status.textContent = '대한민국 지도 로딩 완료';
+
+  } catch (error) {
+
+    console.error('지도 로딩 오류:', error);
+
+    status.textContent =
+      '지도 로딩 실패: ' + error.message;
+
+  }
+
+}
+
+loadMap();
+
+
+// ==================================
+// 6. 울릉도와 독도 표시
+// ==================================
+
 const islands = [
-  {name: '울릉도', lat: 37.50, lng: 130.86},
-  {name: '독도', lat: 37.24, lng: 131.87}
+
+  {
+    name: '울릉도',
+    lat: 37.50,
+    lng: 130.86
+  },
+
+  {
+    name: '독도',
+    lat: 37.24,
+    lng: 131.87
+  }
+
 ];
 
 islands.forEach(island => {
-  L.circleMarker([island.lat, island.lng], {
-    radius: 5,
-    color: '#51416d',
-    fillColor: '#ffffff',
-    fillOpacity: 1
-  })
+
+  L.circleMarker(
+    [island.lat, island.lng],
+    {
+      radius: 6,
+      color: '#51416d',
+      fillColor: '#ffffff',
+      fillOpacity: 1
+    }
+  )
   .addTo(map)
-  .bindTooltip(island.name, {permanent: true});
+  .bindTooltip(
+    island.name,
+    { permanent: true }
+  );
+
 });
 
-// 사건 등록
+
+// ==================================
+// 7. 사건 위치 선택
+// ==================================
+
+map.on('click', function(e) {
+
+  selectedPoint = {
+
+    lat: e.latlng.lat,
+    lng: e.latlng.lng
+
+  };
+
+  document.getElementById('coordinateInfo')
+    .textContent =
+    '위도: ' + selectedPoint.lat.toFixed(5) +
+    ' / 경도: ' + selectedPoint.lng.toFixed(5);
+
+});
+
+
+// ==================================
+// 8. 사건 저장
+// ==================================
+
+function saveEvents() {
+
+  localStorage.setItem(
+    'crimeEvents',
+    JSON.stringify(events)
+  );
+
+}
+
+
+// ==================================
+// 9. 사건 등록
+// ==================================
+
 function addEvent() {
-  const name = document.getElementById('eventName').value.trim();
+
+  const name =
+    document.getElementById('eventName').value.trim();
+
   const description =
     document.getElementById('eventDescription').value.trim();
-  const date = document.getElementById('eventDate').value;
+
+  const date =
+    document.getElementById('eventDate').value;
+
 
   if (!selectedRegion) {
+
     alert('먼저 지도에서 지역을 선택하세요.');
+
     return;
+
   }
+
 
   if (!name) {
+
     alert('사건명을 입력하세요.');
+
     return;
+
   }
 
-  // 위치를 클릭하지 않았다면 선택 지역 중심에 표시
+
   let point = selectedPoint;
 
+
   if (!point && selectedLayer) {
-    const center = selectedLayer.getBounds().getCenter();
-    point = {lat: center.lat, lng: center.lng};
+
+    const center =
+      selectedLayer.getBounds().getCenter();
+
+    point = {
+
+      lat: center.lat,
+      lng: center.lng
+
+    };
+
   }
 
+
+  if (!point) {
+
+    alert('사건 위치를 선택하세요.');
+
+    return;
+
+  }
+
+
   const newEvent = {
+
     id: Date.now(),
+
     region: selectedRegion,
+
     name: name,
+
     description: description,
+
     date: date,
+
     lat: point.lat,
+
     lng: point.lng
+
   };
+
 
   events.push(newEvent);
 
-  localStorage.setItem('crimeEvents', JSON.stringify(events));
+  saveEvents();
 
   renderEvents();
+
 
   document.getElementById('eventName').value = '';
+
   document.getElementById('eventDescription').value = '';
+
   document.getElementById('eventDate').value = '';
 
+  selectedPoint = null;
+
+  document.getElementById('coordinateInfo')
+    .textContent = '사건 위치: 아직 지정되지 않음';
+
   alert('사건이 등록되었습니다.');
+
 }
 
-// 사건 마커 표시
-function renderEvents() {
-  markers.clearLayers();
 
-  const list = document.getElementById('eventList');
-  list.replaceChildren();
-
-  events.forEach(item => {
-    const marker = L.circleMarker(
-      [item.lat, item.lng],
-      {
-        radius: 7,
-        color: '#a60032',
-        fillColor: '#e52d55',
-        fillOpacity: 0.85
-      }
-    ).addTo(markers);
-
-    marker.bindPopup(
-      `<b>${escapeHTML(item.name)}</b><br>` +
-      `${escapeHTML(item.region)}<br>` +
-      `${escapeHTML(item.date || '')}<br>` +
-      `${escapeHTML(item.description || '')}`
-    );
-
-    const card = document.createElement('div');
-    card.className = 'event';
-
-    const title = document.createElement('strong');
-    title.textContent = item.name;
-
-    const details = document.createElement('div');
-    details.textContent =
-      item.region + ' · ' + (item.date || '날짜 미입력');
-
-    const description = document.createElement('p');
-    description.textContent = item.description;
-
-    const deleteButton = document.createElement('button');
-    deleteButton.className = 'delete';
-    deleteButton.textContent = '삭제';
-
-    deleteButton.onclick = () => deleteEvent(item.id);
-
-    card.append(title, details, description, deleteButton);
-    list.appendChild(card);
-  });
-}
+// ==================================
+// 10. HTML 특수문자 처리
+// ==================================
 
 function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  })[char]);
+
+  return String(value ?? '').replace(
+    /[&<>"']/g,
+
+    char => ({
+
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+
+    })[char]
+
+  );
+
 }
 
-function deleteEvent(id) {
-  if (!confirm('이 사건을 삭제할까요?')) return;
 
-  events = events.filter(item => item.id !== id);
+// ==================================
+// 11. 사건 목록 및 마커 표시
+// ==================================
 
-  localStorage.setItem('crimeEvents', JSON.stringify(events));
+function renderEvents() {
 
-  renderEvents();
+  markers.clearLayers();
+
+  const list =
+    document.getElementById('eventList');
+
+  list.replaceChildren();
+
+
+  events.forEach(item => {
+
+    const marker = L.circleMarker(
+
+      [item.lat, item.lng],
+
+      {
+
+        radius: 7,
+
+        color: '#a60032',
+
+        fillColor: '#e52d55',
+
+        fillOpacity: 0.85
+
+      }
+
+    ).addTo(markers);
+
+
+    marker.bindPopup(
+
+      '<b>' + escapeHTML(item.name) + '</b><br>' +
+
+      escapeHTML(item.region) + '<br>' +
+
+      escapeHTML(item.date || '') + '<br>' +
+
+      escapeHTML(item.description || '')
+
+    );
+
+
+    const card = document.createElement('div');
+
+    card.className = 'event';
+
+
+    const title = document.createElement('strong');
+
+    title.textContent = item.name;
+
+
+    const details = document.createElement('div');
+
+    details.textContent =
+      item.region + ' · ' +
+      (item.date || '날짜 미입력');
+
+
+    const description = document.createElement('p');
+
+    description.textContent =
+      item.description || '';
+
+
+    const deleteButton =
+      document.createElement('button');
+
+    deleteButton.className = 'delete';
+
+    deleteButton.textContent = '삭제';
+
+
+    deleteButton.onclick = function() {
+
+      if (!confirm('이 사건을 삭제할까요?')) {
+        return;
+      }
+
+      events = events.filter(
+        event => event.id !== item.id
+      );
+
+      saveEvents();
+
+      renderEvents();
+
+    };
+
+
+    card.append(
+      title,
+      details,
+      description,
+      deleteButton
+    );
+
+    list.appendChild(card);
+
+  });
+
 }
+
+
+// ==================================
+// 12. 최초 사건 목록 출력
+// ==================================
 
 renderEvents();
+
 </script>
 
 </body>
